@@ -1,0 +1,484 @@
+    <!DOCTYPE html>
+    <html lang="vi">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Bài toán Vận tải (MODI / u-v Method) - Nguyễn Tuệ</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+            body {
+                background: 
+                    radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 26%),
+                    radial-gradient(circle at top right, rgba(14, 165, 233, 0.14), transparent 22%),
+                    linear-gradient(180deg, #06111f 0%, #0f172a 42%, #111827 100%);
+                color: #f1f5f9;
+                min-height: 100vh;
+            }
+            .panel {
+                background: rgba(15, 23, 42, 0.88);
+                border: 1px solid rgba(148, 163, 184, 0.22);
+                box-shadow: 0 18px 45px rgba(2, 6, 23, 0.35);
+                backdrop-filter: blur(8px);
+            }
+            .hero-banner {
+                background: linear-gradient(135deg, rgba(30, 64, 175, 0.92), rgba(15, 118, 110, 0.88));
+                border: 1px solid rgba(148, 163, 184, 0.24);
+            }
+            .stat-chip { background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.2); }
+            input { background-color: #0f172a; border: 1px solid #475569; color: white; padding: 4px; border-radius: 4px; text-align: center; }
+            table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+            th, td { border: 1px solid #334155; padding: 8px; text-align: center; position: relative; }
+            th { background-color: #1e293b; color: #94a3b8; font-size: 0.7rem; text-transform: uppercase; }
+            .cell-cost { color: #facc15; font-weight: bold; font-size: 0.75rem; position: absolute; top: 2px; left: 4px; }
+            .cell-alloc { color: #22c55e; font-size: 1.2rem; font-weight: 900; margin-top: 12px; display: inline-block; }
+            .cell-alloc.zero-basis { color: #8b5cf6; } /* Highlight cho ô 0 cơ sở */
+            .cell-delta { color: #f87171; font-style: italic; font-size: 0.75rem; position: absolute; top: 2px; right: 4px; }
+            .u-v-val { color: #38bdf8; font-weight: bold; font-size: 0.85rem; }
+            .step-card { border-left: 4px solid #3b82f6; margin-bottom: 2rem; padding-left: 1rem; animation: fadeIn 0.5s ease; }
+            .cycle-plus { background-color: rgba(34, 197, 94, 0.15); border: 2px dashed #22c55e; }
+            .cycle-minus { background-color: rgba(239, 68, 68, 0.15); border: 2px dashed #ef4444; }
+            .debug-info { background: rgba(139, 92, 246, 0.1); border: 1px solid #a78bfa; padding: 8px; margin: 8px 0; border-radius: 4px; font-size: 0.85rem; }
+            .error-msg { color: #f87171; } .success-msg { color: #86efac; }
+            @keyframes fadeIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+        </style>
+    </head>
+    <body class="p-6 font-sans text-sm">
+        <div class="max-w-7xl mx-auto space-y-6">
+            
+            <header class="hero-banner rounded-2xl p-6 flex flex-col gap-4">
+                <div class="space-y-1">
+                    <div class="text-xs uppercase tracking-[0.28em] text-cyan-100/85">Đại học Quốc gia TP.HCM</div>
+                    <div class="text-xs uppercase tracking-[0.28em] text-cyan-100/85">Trường Đại học Bách Khoa</div>
+                </div>
+                <div class="space-y-2">
+                    <div class="text-xl md:text-2xl font-black text-white">Bài tập lớn môn Kỹ thuật Ra Quyết Định</div>
+                    <div class="text-sm text-cyan-50/90">Đề tài: <span class="font-bold">TRANSPORTATION PROBLEM </span></div>
+                    <div class="text-sm text-cyan-50/90">Giảng viên hướng dẫn: <span class="font-bold">ThS. Hồ Thanh Phương</span></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="stat-chip rounded-lg px-3 py-2">
+                        <div class="text-cyan-100/60 text-[10px] uppercase font-bold tracking-widest">Sinh viên</div>
+                        <div class="font-bold text-white text-sm">Nguyễn Tuệ</div>
+                    </div>
+                    <div class="stat-chip rounded-lg px-3 py-2">
+                        <div class="text-cyan-100/60 text-[10px] uppercase font-bold tracking-widest">MSSV</div>
+                        <div class="font-bold text-white text-sm">2213812</div>
+                    </div>
+                    <div class="stat-chip rounded-lg px-3 py-2">
+                        <div class="text-cyan-100/60 text-[10px] uppercase font-bold tracking-widest">Lớp</div>
+                        <div class="font-bold text-white text-sm">L01</div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <section class="panel rounded-xl p-5 space-y-4 lg:col-span-1 h-fit sticky top-6">
+                    <h3 class="font-bold text-lg border-b border-slate-700 pb-2">🛠️ Cấu hình bài toán</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase font-bold mb-1">Số kho (Rows)</label>
+                            <input type="number" id="rows" value="4" min="2" max="6" class="w-full">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase font-bold mb-1">Số trạm (Cols)</label>
+                            <input type="number" id="cols" value="5" min="2" max="6" class="w-full">
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-2">
+                        <button onclick="generateInputTable()" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 rounded text-xs transition uppercase font-bold">Lưới trống</button>
+                        <button onclick="generateRandomProblem()" class="flex-1 py-2 bg-cyan-700 hover:bg-cyan-600 rounded text-xs transition uppercase font-bold">🎲 Ngẫu nhiên</button>
+                    </div>
+
+                    <div class="pt-2">
+                        <div id="inputContainer" class="overflow-x-auto min-h-[200px] border border-slate-800 rounded-lg p-2 bg-black/20"></div>
+                    </div>
+
+                    <button onclick="solveTransport()" class="w-full py-4 bg-yellow-500 hover:bg-yellow-400 text-black rounded-xl font-black text-sm transition uppercase shadow-[0_0_20px_rgba(234,179,8,0.3)]">
+                        🚀 Giải bài toán u-v
+                    </button>
+                </section>
+
+                <section class="panel rounded-xl p-5 lg:col-span-2 min-h-[85vh]">
+                    <h3 class="font-bold text-lg border-b border-slate-700 pb-2">📝 Tiến trình thực thi </h3>
+                    <div id="solutionSteps" class="mt-4 space-y-6">
+                        <div class="flex flex-col items-center justify-center py-20 text-slate-500 opacity-50">
+                            <span class="text-4xl mb-2">📥</span>
+                            <p>Chưa có dữ liệu để xử lý</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <script>
+            function generateInputTable() {
+                const r = parseInt(document.getElementById('rows').value);
+                const c = parseInt(document.getElementById('cols').value);
+                let html = `<table><tr><th></th>`;
+                for(let j=1; j<=c; j++) html += `<th>D${j}</th>`;
+                html += `<th class="bg-blue-900/20">S</th></tr>`;
+                for(let i=1; i<=r; i++) {
+                    html += `<tr><th class="text-[10px]">K${i}</th>`;
+                    for(let j=1; j<=c; j++) html += `<td><input type="number" id="c_${i}_${j}" class="w-10 text-[10px]" value="0"></td>`;
+                    html += `<td><input type="number" id="s_${i}" class="w-12 text-blue-400 font-bold" value="0"></td></tr>`;
+                }
+                html += `<tr><th class="text-[10px] bg-green-900/20">D</th>`;
+                for(let j=1; j<=c; j++) html += `<td><input type="number" id="d_${j}" class="w-12 text-green-400 font-bold" value="0"></td>`;
+                html += `<td id="totalCheck" class="text-[9px] font-mono">0</td></tr></table>`;
+                document.getElementById('inputContainer').innerHTML = html;
+            }
+
+            function generateRandomProblem() {
+                const r = parseInt(document.getElementById('rows').value);
+                const c = parseInt(document.getElementById('cols').value);
+                generateInputTable();
+                let total = 0; let sVals = [];
+                for (let i = 1; i <= r; i++) {
+                    let val = Math.floor(Math.random() * 40) + 10;
+                    sVals.push(val); total += val;
+                    document.getElementById(`s_${i}`).value = val;
+                }
+                let rem = total;
+                for (let j = 1; j <= c; j++) {
+                    if (j === c) document.getElementById(`d_${j}`).value = rem;
+                    else {
+                        let d = Math.floor(Math.random() * (rem / 1.5)) + 5;
+                        document.getElementById(`d_${j}`).value = d;
+                        rem -= d;
+                    }
+                }
+                for (let i = 1; i <= r; i++) {
+                    for (let j = 1; j <= c; j++) {
+                        document.getElementById(`c_${i}_${j}`).value = Math.floor(Math.random() * 15) + 1;
+                    }
+                }
+                document.getElementById('totalCheck').innerText = `Σ=${total}`;
+                document.getElementById('totalCheck').style.color = "#4ade80";
+            }
+
+            function findLeastCostBasis(costs, supply, demand) {
+                let r = supply.length;
+                let c = demand.length;
+                let alloc = Array.from({length: r}, () => Array(c).fill(null));
+                let st = [...supply];
+                let dt = [...demand];
+                let remainingRows = new Set(Array.from({length: r}, (_, i) => i));
+                let remainingCols = new Set(Array.from({length: c}, (_, j) => j));
+
+                while (remainingRows.size > 0 && remainingCols.size > 0) {
+                    let best = null;
+                    for (let i of remainingRows) {
+                        for (let j of remainingCols) {
+                            if (best === null || costs[i][j] < best.cost) {
+                                best = { i, j, cost: costs[i][j] };
+                            }
+                        }
+                    }
+                    if (best === null) break;
+
+                    let i = best.i;
+                    let j = best.j;
+                    let v = Math.min(st[i], dt[j]);
+                    alloc[i][j] = v;
+                    st[i] -= v;
+                    dt[j] -= v;
+
+                    if (st[i] === 0 && dt[j] === 0) {
+                        remainingRows.delete(i);
+                        remainingCols.delete(j);
+                    } else if (st[i] === 0) {
+                        remainingRows.delete(i);
+                    } else if (dt[j] === 0) {
+                        remainingCols.delete(j);
+                    }
+                }
+
+                return alloc;
+            }
+
+            function ensureBasisCount(alloc, costs, targetCount) {
+                let r = alloc.length;
+                let c = alloc[0].length;
+                let current = 0;
+                for (let i = 0; i < r; i++) {
+                    for (let j = 0; j < c; j++) {
+                        if (alloc[i][j] !== null) current++;
+                    }
+                }
+
+                if (current >= targetCount) return current;
+
+                let candidates = [];
+                for (let i = 0; i < r; i++) {
+                    for (let j = 0; j < c; j++) {
+                        if (alloc[i][j] === null) candidates.push({ i, j, cost: costs[i][j] });
+                    }
+                }
+                candidates.sort((a, b) => a.cost - b.cost);
+
+                for (let item of candidates) {
+                    if (current >= targetCount) break;
+                    alloc[item.i][item.j] = 0;
+                    current++;
+                }
+                return current;
+            }
+
+            // ==========================================
+            // THUẬT TOÁN FIND CYCLE CHUẨN OR (LEAF PRUNING)
+            // ==========================================
+            function findCycle(alloc, startR, startC) {
+                let r = alloc.length, c = alloc[0].length;
+                let nodes = [[startR, startC]];
+                
+                // Thu thập toàn bộ basic cells (bao gồm cả ô 0 suy biến) + ô bắt đầu
+                for (let i = 0; i < r; i++) {
+                    for (let j = 0; j < c; j++) {
+                        if (alloc[i][j] !== null && !(i === startR && j === startC)) {
+                            nodes.push([i, j]);
+                        }
+                    }
+                }
+
+                // Cắt tỉa lá (Xóa các node không có node đồng hành trên cùng Hàng hoặc cùng Cột)
+                let changed = true;
+                while (changed) {
+                    changed = false;
+                    for (let i = 0; i < nodes.length; i++) {
+                        let node = nodes[i];
+                        let rowCount = 0, colCount = 0;
+                        for (let other of nodes) {
+                            if (other[0] === node[0]) rowCount++;
+                            if (other[1] === node[1]) colCount++;
+                        }
+                        if (rowCount <= 1 || colCount <= 1) {
+                            nodes.splice(i, 1);
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (nodes.length < 4) return null; // Không đủ tạo hình vuông/chữ nhật
+
+                // Truy xuất và sắp xếp đúng thứ tự (Ngang -> Dọc -> Ngang)
+                let orderedCycle = [];
+                let curr = [startR, startC];
+                let isHorizontal = true; // Bắt đầu bằng việc tìm node cùng hàng
+
+                for (let step = 0; step < nodes.length; step++) {
+                    orderedCycle.push(curr);
+                    let next = null;
+                    for (let node of nodes) {
+                        if (node[0] === curr[0] && node[1] === curr[1]) continue;
+                        if (isHorizontal && node[0] === curr[0]) { next = node; break; }
+                        if (!isHorizontal && node[1] === curr[1]) { next = node; break; }
+                    }
+                    if (!next) return null; // Failsafe
+                    curr = next;
+                    isHorizontal = !isHorizontal; // Đảo chiều tìm kiếm
+                }
+
+                return orderedCycle;
+            }
+
+            function solveTransport() {
+                const r = parseInt(document.getElementById('rows').value);
+                const c = parseInt(document.getElementById('cols').value);
+                const stepsDiv = document.getElementById('solutionSteps');
+                stepsDiv.innerHTML = "";
+
+                let costs = [], supply = [], demand = [];
+                for(let i=0; i<r; i++) {
+                    costs[i] = [];
+                    for(let j=0; j<c; j++) costs[i][j] = parseInt(document.getElementById(`c_${i+1}_${j+1}`).value || 0);
+                    supply[i] = parseInt(document.getElementById(`s_${i+1}`).value || 0);
+                }
+                for(let j=0; j<c; j++) demand[j] = parseInt(document.getElementById(`d_${j+1}`).value || 0);
+
+                let totalSupply = supply.reduce((a,b)=>a+b,0);
+                let totalDemand = demand.reduce((a,b)=>a+b,0);
+                let rowLabels = Array.from({length: r}, (_, i) => `K${i+1}`);
+                let colLabels = Array.from({length: c}, (_, j) => `D${j+1}`);
+
+                if (totalSupply !== totalDemand) {
+                    if (totalSupply > totalDemand) {
+                        let extra = totalSupply - totalDemand;
+                        demand.push(extra);
+                        colLabels.push('D*');
+                        for (let i = 0; i < r; i++) costs[i].push(0);
+                        stepsDiv.innerHTML += `<div class="p-3 mb-4 rounded-lg border border-cyan-500/40 bg-cyan-900/20 text-cyan-100 text-sm">Tự động thêm trạm ảo D* với nhu cầu ${extra} và chi phí 0 để cân bằng bài toán.</div>`;
+                    } else {
+                        let extra = totalDemand - totalSupply;
+                        supply.push(extra);
+                        rowLabels.push('K*');
+                        costs.push(Array(c).fill(0));
+                        stepsDiv.innerHTML += `<div class="p-3 mb-4 rounded-lg border border-cyan-500/40 bg-cyan-900/20 text-cyan-100 text-sm">Tự động thêm kho ảo K* với cung ${extra} và chi phí 0 để cân bằng bài toán.</div>`;
+                    }
+                }
+
+                let balancedR = supply.length;
+                let balancedC = demand.length;
+
+                let alloc = findLeastCostBasis(costs, supply, demand);
+                let basicCount = ensureBasisCount(alloc, costs, balancedR + balancedC - 1);
+                let initStatus = basicCount === (balancedR + balancedC - 1)
+                    ? `<span class="text-green-400">Đúng chuẩn m+n-1 cơ sở (${basicCount} ô)</span>`
+                    : `<span class="text-red-400">Thiếu cơ sở (${basicCount} / ${balancedR + balancedC - 1})</span>`;
+
+                renderTableStep(stepsDiv, "BƯỚC KHỞI TẠO: Quy tắc Chi phí thấp nhất", `Tìm giải pháp cơ sở khả thi bằng cách chọn các ô có chi phí nhỏ nhất trước. Trạng thái: ${initStatus}`, alloc, costs, [], [], null, null, rowLabels, colLabels);
+
+                let iter = 1;
+                let isOptimal = false;
+
+                // VÒNG LẶP CHÍNH
+                while (!isOptimal && iter <= 20) {
+                    
+                    // ===== TÍNH U, V =====
+                    let u = new Array(balancedR).fill(undefined), v = new Array(balancedC).fill(undefined);
+                    u[0] = 0;
+                    let changed = true;
+                    let maxPasses = balancedR * balancedC; 
+                    while(changed && maxPasses-- > 0) {
+                        changed = false;
+                        for(let row=0; row<balancedR; row++){
+                            for(let col=0; col<balancedC; col++){
+                                if(alloc[row][col] !== null) { // Nhận diện cả số 0 suy biến
+                                    if(u[row] !== undefined && v[col] === undefined) { v[col] = costs[row][col] - u[row]; changed = true; }
+                                    else if(v[col] !== undefined && u[row] === undefined) { u[row] = costs[row][col] - v[col]; changed = true; }
+                                }
+                            }
+                        }
+                    }
+
+                    // Verify U, V completeness (Dành cho case lỗi)
+                    let uvValid = u.every(x => x !== undefined) && v.every(x => x !== undefined);
+                    if (!uvValid) {
+                        stepsDiv.innerHTML += `<div class="p-4 bg-red-900/30 text-red-500">Fatal: Hệ U-V bị đứt gãy. Có vẻ suy biến ban đầu chưa bù đủ ô 0.</div>`;
+                        break;
+                    }
+
+                    // ===== TÍNH DELTA =====
+                    let deltas = Array.from({length: balancedR}, () => Array(balancedC).fill(null));
+                    let minDelta = 0, enterR = -1, enterC = -1;
+                    for(let row=0; row<balancedR; row++){
+                        for(let col=0; col<balancedC; col++){
+                            if(alloc[row][col] === null) {
+                                let d = costs[row][col] - (u[row] + v[col]);
+                                deltas[row][col] = d;
+                                if (d < minDelta) { minDelta = d; enterR = row; enterC = col; }
+                            }
+                        }
+                    }
+
+                    // ===== CHECK OPTIMAL =====
+                    if (minDelta >= 0) {
+                        isOptimal = true;
+                        renderTableStep(stepsDiv, `KIỂM TRA TỐI ƯU (Vòng ${iter}): ĐÃ ĐẠT TỐI ƯU`, `Tất cả Δ ≥ 0. Thuật toán kết thúc.`, alloc, costs, u, v, deltas, null, rowLabels, colLabels);
+                        break;
+                    }
+
+                    renderTableStep(stepsDiv, `VÒNG LẶP ${iter}: Chọn ô vào`, `Ô [${rowLabels[enterR]}, ${colLabels[enterC]}] có Δ = ${minDelta} âm nhất. Cần tạo chu trình.`, alloc, costs, u, v, deltas, null, rowLabels, colLabels);
+
+                    // ===== TÌM CHU TRÌNH (Bằng thuật toán Xén tỉa - Pruning) =====
+                    let cycle = findCycle(alloc, enterR, enterC);
+                    if(!cycle) {
+                        stepsDiv.innerHTML += `<div class="p-4 text-red-500">Lỗi: Không tìm được chu trình khép kín hợp lệ!</div>`;
+                        break;
+                    }
+
+                    // ===== TÍNH THETA & LOẠI Ô =====
+                    let minusCells = cycle.filter((_, idx) => idx % 2 !== 0);
+                    let theta = Math.min(...minusCells.map(([cr, cc]) => alloc[cr][cc]));
+                    
+                    let dropCell = null;
+                    for(let [cr, cc] of minusCells) {
+                        if(alloc[cr][cc] === theta) {
+                            dropCell = [cr, cc]; break; 
+                        }
+                    }
+
+                    let highlightMap = Array.from({length: balancedR}, () => Array(balancedC).fill(null));
+                    cycle.forEach(([cr, cc], idx) => { highlightMap[cr][cc] = (idx % 2 === 0) ? '+' : '-'; });
+
+                    renderTableStep(stepsDiv, `VÒNG LẶP ${iter}: Cập nhật Stepping-Stone`, `θ = ${theta}. Loại ô cơ sở [${rowLabels[dropCell[0]]}, ${colLabels[dropCell[1]]}].`, alloc, costs, [], [], null, highlightMap, rowLabels, colLabels);
+
+                    // ===== THỰC HIỆN ĐIỀU CHỈNH =====
+                    cycle.forEach(([cr, cc], idx) => {
+                        if (idx % 2 === 0) {
+                            if(alloc[cr][cc] === null) alloc[cr][cc] = theta;
+                            else alloc[cr][cc] += theta;
+                        } else {
+                            alloc[cr][cc] -= theta;
+                            if(alloc[cr][cc] === 0 && dropCell && dropCell[0] === cr && dropCell[1] === cc) {
+                                alloc[cr][cc] = null; // CHỈ RÚT 1 Ô CƠ SỞ DUY NHẤT RA
+                            }
+                        }
+                    });
+                    iter++;
+                }
+
+                // ===== TỔNG KẾT KẾT QUẢ TỐI ƯU =====
+                let total = 0; let allocDetails = [];
+                alloc.forEach((row, i) => row.forEach((val, j) => {
+                    if(val !== null && val > 0) {
+                        total += val * costs[i][j];
+                        allocDetails.push(`K${i+1}→D${j+1}: ${val}`);
+                    }
+                }));
+
+                stepsDiv.innerHTML += `
+                <div class="p-8 bg-gradient-to-r from-blue-900/40 to-cyan-900/20 border-2 border-cyan-500/50 rounded-2xl shadow-[0_0_30px_rgba(6,182,212,0.15)] mt-8">
+                    <div class="flex items-center gap-4">
+                        <div class="text-6xl">🏆</div>
+                        <div class="flex-1">
+                            <div class="text-cyan-400 text-sm uppercase font-black mb-1 tracking-[0.3em]">Phương án Tối ưu (Final)</div>
+                            <div class="text-4xl font-black text-white">Tổng chi phí: <span class="text-yellow-400">${total}</span></div>
+                            <div class="text-slate-400 mt-2 text-xs space-y-1">
+                                <p>Tối ưu sau <strong>${iter-1}</strong> bước điều chỉnh Stepping-Stone.</p>
+                                <p class="font-mono">${allocDetails.join(" | ")}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            function renderTableStep(target, title, desc, alloc, costs, u=[], v=[], deltas=null, highlightMap=null, rowLabels=null, colLabels=null) {
+                rowLabels = rowLabels || Array.from({length: alloc.length}, (_, i) => `K${i+1}`);
+                colLabels = colLabels || Array.from({length: alloc[0].length}, (_, j) => `D${j+1}`);
+                let h = `<div class="step-card">
+                    <h4 class="text-yellow-500 font-bold uppercase tracking-wider text-sm">${title}</h4>
+                    <p class="text-slate-400 text-[11px] mb-3">${desc}</p>
+                    <div class="overflow-x-auto"><table class="mb-4"><tr><th></th>`;
+                for(let j=0; j<alloc[0].length; j++) h += `<th>${colLabels[j]}<br><span class="u-v-val">${v[j]!==undefined?'v'+(j+1)+'='+v[j]:''}</span></th>`;
+                h += `<th>u_i</th></tr>`;
+                for(let i=0; i<alloc.length; i++) {
+                    h += `<tr><th class="text-[10px]">${rowLabels[i]}</th>`;
+                    for(let j=0; j<alloc[0].length; j++) {
+                        let tdClass = ""; let cycleMark = "";
+                        if (highlightMap && highlightMap[i][j]) {
+                            tdClass = highlightMap[i][j] === '+' ? 'cycle-plus' : 'cycle-minus';
+                            cycleMark = `<span class="absolute bottom-1 right-2 font-black text-lg ${highlightMap[i][j] === '+' ? 'text-green-500':'text-red-500'} opacity-50">${highlightMap[i][j]}</span>`;
+                        }
+                        
+                        let allocVal = alloc[i][j] !== null ? alloc[i][j] : '';
+                        let isZeroBasis = (alloc[i][j] === 0) ? 'zero-basis' : '';
+
+                        h += `<td class="${tdClass} relative">
+                            <span class="cell-cost">${costs[i][j]}</span>
+                            <span class="cell-delta">${deltas && deltas[i][j]!==null?'Δ='+deltas[i][j]:''}</span>
+                            <div class="cell-alloc ${isZeroBasis}">${allocVal}</div>
+                            ${cycleMark}
+                        </td>`;
+                    }
+                    h += `<td class="u-v-val">${u[i]!==undefined?'u'+(i+1)+'='+u[i]:''}</td></tr>`;
+                }
+                h += `</table></div></div>`;
+                target.innerHTML += h;
+            }
+
+            window.onload = generateInputTable;
+        </script>
+    </body>
+    </html>
